@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crop Spectral Studio — Unsupervised 150/200 Classifier</title>
+  <link rel="stylesheet" href="./css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-logo">🌾</div>
+      <div>
+        <div class="brand-title">Crop Spectral Studio</div>
+        <div class="brand-sub">Open-Source STAC · 150/200 Clusters · GPU-Ready · Raster Integration</div>
+      </div>
+    </div>
+
+    <nav class="step-nav" id="stepNav">
+      <button class="step-btn active" data-step="step2">
+        <span class="step-num">2</span> Crop Spectral Analysis <small>(CSV / Excel)</small>
+      </button>
+      <button class="step-btn" data-step="step1">
+        <span class="step-num">1</span> STAC Download &amp; Cluster <small>(150 / 200)</small>
+      </button>
+      <button class="step-btn" data-step="step3">
+        <span class="step-num">3</span> Integrate to Image <small>(GeoTIFF + QML)</small>
+      </button>
+    </nav>
+
+    <div class="status-pills">
+      <span class="pill" id="gpuPill" title="Compute device auto-detected">Checking GPU…</span>
+      <button class="btn btn-sm btn-ghost" id="btnLoadSample" title="Load built-in 150-cluster Rabi sample">Load Demo (150c)</button>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- ═══════════════════ STEP 1: STAC & UNSUPERVISED ═══════════════════ -->
+    <section id="step1" class="step-section">
+      <div class="card" style="margin-bottom:10px;border-left:4px solid #f59e0b;background:rgba(245,158,11,.08);">
+        <strong>GitHub Pages Static Mode:</strong> You can <strong>Export Kaggle GPU (.ipynb)</strong> directly here with zero server! Live STAC satellite downloads &amp; clustering run via the local Python backend (<code>start_app.bat</code>) included in this repository.
+      </div>
+      <div class="grid-2col-wide">
+        <div class="card">
+          <div class="card-head">
+            <h3>1. AOI Boundary, Sensor &amp; Mask Setup</h3>
+            <span class="badge">Open-Source STAC</span>
+          </div>
+
+          <div class="form-row">
+            <label>Upload AOI Vector (`.geojson`, `.gpkg`, or zipped `.shp`)</label>
+            <input type="file" id="s1AoiFile" accept=".geojson,.json,.gpkg,.zip,.shp" />
+            <div class="hint" id="s1AoiInfo">No boundary uploaded yet (or upload zipped India district shapefile).</div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label>State Column</label>
+              <select id="s1StateField"></select>
+            </div>
+            <div class="form-row">
+              <label>District Column</label>
+              <select id="s1DistField"></select>
+            </div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label>State Value</label>
+              <input type="text" id="s1State" placeholder="e.g., HARYANA" value="HARYANA" />
+            </div>
+            <div class="form-row">
+              <label>Districts (comma-separated, blank = all)</label>
+              <input type="text" id="s1Districts" placeholder="Bhiwani, Rohtak" value="Bhiwani, Rohtak, Charki Dadri" />
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-row">
+              <label>STAC Source</label>
+              <select id="s1StacSource">
+                <option value="earth_search">AWS Earth Search (S2 L2A)</option>
+                <option value="planetary_computer">Planetary Computer (S2 + S1)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Season Preset</label>
+              <select id="s1Season">
+                <option value="rabi_dec">Rabi (Oct1–Dec2, GEE HR)</option>
+                <option value="rabi_full">Rabi Full (Oct1–Apr2)</option>
+                <option value="kharif">Kharif (Jun1–Oct2)</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Start Year</label>
+              <input type="number" id="s1Year" value="2026" min="2017" max="2030" />
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-row">
+              <label>Clusters (K)</label>
+              <select id="s1Clusters">
+                <option value="150" selected>150 Clusters</option>
+                <option value="200">200 Clusters</option>
+                <option value="100">100 Clusters</option>
+                <option value="250">250 Clusters</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Resolution (m)</label>
+              <input type="number" id="s1Res" value="10" min="10" max="100" step="10" />
+            </div>
+            <div class="form-row">
+              <label>Max Cloud (%)</label>
+              <input type="number" id="s1Cloud" value="35" min="5" max="90" />
+            </div>
+          </div>
+
+          <div class="form-grid-3">
+            <div class="form-row">
+              <label>Agriculture Mask</label>
+              <select id="s1MaskMode">
+                <option value="worldcover">ESA WorldCover 2021 (Fast)</option>
+                <option value="none">No Mask (Full AOI)</option>
+                <option value="upload">Upload Mask GeoTIFF</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label>Sample Pixels</label>
+              <input type="number" id="s1Samples" value="50000" step="10000" />
+            </div>
+            <div class="form-row">
+              <label>Noise Sieve (min px)</label>
+              <input type="number" id="s1Sieve" value="10" min="1" max="100" />
+            </div>
+          </div>
+
+          <div class="form-row" id="s1MaskUploadRow" style="display:none;">
+            <label>Custom Agri Mask GeoTIFF (value == 1)</label>
+            <input type="file" id="s1MaskFile" accept=".tif,.tiff" />
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label>Output Prefix</label>
+              <input type="text" id="s1Prefix" value="HR_Rabi_Unsup" />
+            </div>
+            <div class="form-row">
+              <label>Target EPSG (blank = auto UTM)</label>
+              <input type="text" id="s1Epsg" placeholder="Auto UTM (e.g. EPSG:32644)" />
+            </div>
+          </div>
+
+          <label class="check-inline">
+            <input type="checkbox" id="s1IncludeVH" />
+            Include Sentinel-1 RTC VH (dB) composite alongside NDVI (Planetary Computer)
+          </label>
+          <label class="check-inline">
+            <input type="checkbox" id="s1SaveStack" checked />
+            Also save NDVI Stack GeoTIFF &amp; Candidate Phenology GeoTIFF (Dec2 rules)
+          </label>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnRunStep1">▶ Run STAC Classification</button>
+            <button class="btn btn-secondary" id="btnRunAEFMask" title="Generate high-accuracy AlphaEarth + WorldCover XGBoost mask">🛰 Build AlphaEarth GPU Mask</button>
+            <button class="btn btn-ghost" id="btnExportKaggle">📓 Export Kaggle GPU (.ipynb)</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Live Pipeline Progress &amp; Outputs</h3>
+            <span class="badge" id="s1JobBadge">Idle</span>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="progress-bar"><div class="progress-fill" id="s1ProgressBar" style="width:0%"></div></div>
+            <div class="progress-meta">
+              <span id="s1ProgressStage">Ready</span>
+              <span id="s1ProgressPct">0%</span>
+              <span id="s1ProgressEta">ETA —</span>
+            </div>
+          </div>
+
+          <div class="log-box" id="s1Logs">
+            &gt; Step 1 is completely optional if you already have a CSV/Excel from GEE or Kaggle.
+            &gt; For very large districts/states, click "Export Kaggle GPU (.ipynb)" to run on free T4×2 GPUs!
+          </div>
+
+          <div id="s1OutputsBox" class="outputs-box" style="display:none;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════ STEP 2: CROP SPECTRAL ANALYSIS ═══════════════════ -->
+    <section id="step2" class="step-section active">
+      <!-- Compact Data & Global Controls Bar -->
+      <div class="toolbar card">
+        <div class="toolbar-left">
+          <label class="btn btn-primary btn-sm file-btn">
+            📂 Load CSV / Excel
+            <input type="file" id="s2FileInput" accept=".csv,.xlsx,.xls" hidden />
+          </label>
+          <button class="btn btn-sm btn-ghost" id="btnSchemaModal" disabled>⚙ Column Map</button>
+          <label class="check-inline compact" title="Toggle between scaled (100-200) and unscaled (-1 to 1) NDVI">
+            <input type="checkbox" id="s2Unscaled" checked /> Unscaled NDVI
+          </label>
+          <span class="file-chip" id="s2FileChip">No file loaded</span>
+        </div>
+
+        <div class="toolbar-right">
+          <button class="btn btn-sm btn-ghost" id="btnSaveSession" disabled>💾 Save Session</button>
+          <label class="btn btn-sm btn-ghost file-btn">
+            📥 Load Session
+            <input type="file" id="s2SessionInput" accept=".json" hidden />
+          </label>
+          <button class="btn btn-sm btn-secondary" id="btnExportCSV" disabled>Export CSV</button>
+          <button class="btn btn-sm btn-secondary" id="btnExportXLSX" disabled>Export Excel</button>
+          <button class="btn btn-sm btn-success" id="btnSendToStep3" disabled>Send to Step 3 →</button>
+        </div>
+      </div>
+
+      <!-- Inner 5 Labeling Mode Tabs -->
+      <div class="subtabs" id="s2Subtabs">
+        <button class="subtab active" data-tab="tabManual">1. Manual Batch</button>
+        <button class="subtab" data-tab="tabFilter">2. Advanced Filter + GEE Rules</button>
+        <button class="subtab" data-tab="tabSim">3. Similarity Matcher</button>
+        <button class="subtab" data-tab="tabTwdtw">4. TWDTW Matcher</button>
+        <button class="subtab" data-tab="tabSynth">5. Logic Synthesizer (DT)</button>
+        <div class="subtab-stats" id="s2QuickStats">0 / 0 Assigned · 0.00 Ha</div>
+      </div>
+
+      <!-- TAB 1: MANUAL BATCH CLASSIFIER -->
+      <div id="tabManual" class="subpanel active">
+        <div class="workspace-grid">
+          <div class="card side-panel">
+            <div class="panel-block">
+              <div class="batch-nav">
+                <button class="btn btn-xs" id="btnBatchFirst">&laquo;</button>
+                <button class="btn btn-xs" id="btnBatchPrev">&lsaquo;</button>
+                <select id="s2BatchSelect"></select>
+                <button class="btn btn-xs" id="btnBatchNext">&rsaquo;</button>
+                <button class="btn btn-xs" id="btnBatchLast">&raquo;</button>
+              </div>
+              <div class="btn-row-tight">
+                <button class="btn btn-xs btn-ghost" id="btnSelectAllBatch">Select All</button>
+                <button class="btn btn-xs btn-ghost" id="btnClearBatch">Clear</button>
+                <span class="hint-inline">Click / Shift-click curves</span>
+              </div>
+            </div>
+
+            <div class="cluster-list" id="s2BatchList"></div>
+
+            <div class="panel-footer">
+              <div class="input-group">
+                <input type="text" id="s2NewCropName" placeholder="Add custom crop class…" />
+                <input type="color" id="s2NewCropColor" value="#1abc9c" title="Class color" />
+                <button class="btn btn-sm btn-secondary" id="btnAddCrop">+ Add</button>
+              </div>
+              <div class="input-group">
+                <select id="s2ManualTarget" class="crop-select"></select>
+                <button class="btn btn-sm btn-success" id="btnAssignBatch">Assign &amp; Next</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="charts-col">
+            <!-- SPECTRAL SIGNATURES ON TOP (primary visual workspace) -->
+            <div class="card chart-card-lg">
+              <div class="chart-head">
+                <span class="chart-title" id="manualNdviTitle">Phenology Signatures (NDVI)</span>
+                <div class="btn-row-tight">
+                  <span class="hint-inline" id="manualSelHint">Click curve to select · Shift-click multi-select</span>
+                  <button class="btn btn-xs btn-ghost" data-popout="chartManualNdvi">⛶ Expand</button>
+                </div>
+              </div>
+              <div id="chartManualNdvi" class="chart-area-md"></div>
+              <div id="manualVhWrap" style="display:none;">
+                <div class="chart-head" style="margin-top:8px;">
+                  <span class="chart-title">SAR Backscatter Signatures (VH dB)</span>
+                  <span class="hint-inline">Synced with NDVI selection</span>
+                </div>
+                <div id="chartManualVh" class="chart-area-sm"></div>
+              </div>
+            </div>
+
+            <!-- ASSIGNED AREA BREAKDOWN & ASSIGNMENT SUMMARY BELOW -->
+            <div class="top-analytics">
+              <div class="card chart-card-sm">
+                <div class="chart-head">
+                  <span class="chart-title">Assigned Area Breakdown (Ha)</span>
+                  <span class="hint-inline" id="areaChartHint"></span>
+                </div>
+                <div id="chartAreaBar" class="chart-area-sm"></div>
+              </div>
+              <div class="card stats-card">
+                <div class="chart-title">Assignment Summary</div>
+                <div id="s2StatsBody" class="stats-body"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: ADVANCED FILTER + GEE DEC2 PRESETS -->
+      <div id="tabFilter" class="subpanel">
+        <div class="workspace-grid">
+          <div class="card side-panel">
+            <div class="card-head">
+              <h4>Rule Builder</h4>
+              <button class="btn btn-xs btn-secondary" id="btnAddRule">+ Add Rule</button>
+            </div>
+
+            <div class="preset-bar">
+              <label>One-Click Presets (from your GEE script):</label>
+              <div id="s2PresetBtns" class="preset-chips"></div>
+            </div>
+
+            <div class="rules-scroll" id="s2RulesList"></div>
+
+            <div class="btn-row-tight">
+              <button class="btn btn-sm btn-primary" id="btnApplyFilter">Apply Filter</button>
+              <button class="btn btn-sm btn-ghost" id="btnClearRules">Clear</button>
+            </div>
+
+            <div class="match-banner" id="s2FilterStatus">Matches: 0 | Area: 0.00 Ha</div>
+            <div class="ranked-list" id="s2FilterMatchList"></div>
+
+            <div class="panel-footer">
+              <div class="input-group">
+                <select id="s2FilterTarget" class="crop-select"></select>
+                <button class="btn btn-sm btn-success" id="btnAssignFilter">Assign Matches</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card charts-col">
+            <div class="chart-head">
+              <span class="chart-title">Filtered Signatures (NDVI)</span>
+              <span class="hint-inline">Click curve to inspect &amp; toggle match · Green = Match</span>
+            </div>
+            <div id="chartFilterNdvi" class="chart-area-lg"></div>
+            <div id="filterVhWrap" style="display:none;">
+              <div class="chart-title" style="margin-top:8px;">Filtered Signatures (VH dB)</div>
+              <div id="chartFilterVh" class="chart-area-sm"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: SIMILARITY MATCHER -->
+      <div id="tabSim" class="subpanel">
+        <div class="workspace-grid">
+          <div class="card side-panel">
+            <div class="form-row">
+              <label>Reference Source (or click any curve on chart)</label>
+              <select id="s2SimRef"></select>
+            </div>
+
+            <div class="form-grid-2">
+              <div class="form-row">
+                <label>Similarity Metric</label>
+                <select id="s2SimMetric" title="Hybrid combines amplitude + curve shape for best crop separation">
+                  <option value="hybrid" selected>Hybrid (Shape+Level)</option>
+                  <option value="cosine">Shape (Correlation)</option>
+                  <option value="mae">MAE (Abs Diff)</option>
+                  <option value="rmse">RMSE</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label>Criteria Mode</label>
+                <select id="s2SimModeSel">
+                  <option value="both" selected>Both (NDVI+VH)</option>
+                  <option value="ndvi">NDVI Only</option>
+                  <option value="vh">VH Only</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label>Threshold (↑↓ coarse · ←→ fine): <strong id="s2SimThreshLbl">0.100</strong></label>
+              <input type="range" id="s2SimThresh" min="0" max="1" step="0.005" value="0.10" />
+            </div>
+
+            <label class="check-inline compact">
+              <input type="checkbox" id="s2SimLock" checked /> Lock already-assigned classes
+            </label>
+
+            <div class="btn-row-tight">
+              <button class="btn btn-xs btn-secondary" id="btnSimWeights">⚖ Weights</button>
+              <button class="btn btn-xs btn-ghost" id="btnSimAddQueue">+ Queue Ref</button>
+              <button class="btn btn-xs btn-ghost" id="btnSimClearExcl" title="Reset manual check overrides">↺ Reset</button>
+            </div>
+
+            <div class="match-banner" id="s2SimStatus">Matches: 0 | Area: 0.00 Ha</div>
+
+            <div class="mini-section-lbl">Ranked Closest Clusters (toggle to include/exclude)</div>
+            <div class="ranked-list" id="s2SimRankedList"></div>
+
+            <div class="mini-section-lbl">Multi-Match Queue</div>
+            <div class="queue-box compact" id="s2SimQueue"></div>
+
+            <div class="panel-footer">
+              <select id="s2SimTarget" class="crop-select" style="width:100%;margin-bottom:6px;"></select>
+              <div class="btn-row-tight">
+                <button class="btn btn-sm btn-success" id="btnSimAssignSingle">Assign Checked</button>
+                <button class="btn btn-sm btn-purple" id="btnSimRunMulti">Run Multi-Match</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card charts-col">
+            <div class="chart-head">
+              <span class="chart-title">Similarity Matcher — NDVI</span>
+              <span class="hint-inline">Click curve = Ref · Shift-click = Queue · Red=Ref · Green=Match</span>
+            </div>
+            <div id="chartSimNdvi" class="chart-area-lg"></div>
+            <div id="simVhWrap" style="display:none;">
+              <div class="chart-head" style="margin-top:8px;">
+                <span class="chart-title">Similarity Matcher — VH dB</span>
+                <span class="hint-inline">Synced hover &amp; click</span>
+              </div>
+              <div id="chartSimVh" class="chart-area-sm"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: TWDTW MATCHER -->
+      <div id="tabTwdtw" class="subpanel">
+        <div class="workspace-grid">
+          <div class="card side-panel">
+            <div class="form-row">
+              <label>Reference Cluster (or click curve)</label>
+              <select id="s2TwRef"></select>
+            </div>
+
+            <div class="form-row">
+              <label>Criteria Mode</label>
+              <div class="radio-row">
+                <label><input type="radio" name="twMode" value="ndvi" checked /> NDVI</label>
+                <label><input type="radio" name="twMode" value="both" /> Both</label>
+                <label><input type="radio" name="twMode" value="vh" /> VH</label>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <label>Max TWDTW Distance: <strong id="s2TwThreshLbl">0.12</strong></label>
+              <input type="range" id="s2TwThresh" min="0" max="1" step="0.005" value="0.12" />
+            </div>
+            <div class="form-row">
+              <label>Time Penalty (Alpha): <strong id="s2TwAlphaLbl">1.5</strong></label>
+              <input type="range" id="s2TwAlpha" min="0" max="5" step="0.1" value="1.5" />
+            </div>
+            <div class="form-row">
+              <label>Delay Tolerance (Beta, fortnights): <strong id="s2TwBetaLbl">1.0</strong></label>
+              <input type="range" id="s2TwBeta" min="0" max="4" step="0.25" value="1.0" />
+            </div>
+
+            <label class="check-inline compact">
+              <input type="checkbox" id="s2TwLock" checked /> Lock already-assigned classes
+            </label>
+
+            <button class="btn btn-xs btn-ghost" id="btnTwAddQueue">+ Add to Multi-Match Queue</button>
+            <div class="match-banner" id="s2TwStatus">Matches: 0 | Area: 0.00 Ha</div>
+            <div class="ranked-list" id="s2TwRankedList"></div>
+            <div class="mini-section-lbl">Multi-Match Queue</div>
+            <div class="queue-box compact" id="s2TwQueue"></div>
+
+            <div class="panel-footer">
+              <select id="s2TwTarget" class="crop-select" style="width:100%;margin-bottom:6px;"></select>
+              <div class="btn-row-tight">
+                <button class="btn btn-sm btn-success" id="btnTwAssignSingle">Assign Single</button>
+                <button class="btn btn-sm btn-purple" id="btnTwRunMulti">Run Multi-Match</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card charts-col">
+            <div class="chart-head">
+              <span class="chart-title">TWDTW Matcher — NDVI (Handles Early/Late Sowing Shifts)</span>
+              <span class="hint-inline">Click curve = Ref · Shift-click = Queue · Red=Ref · Amber=Match</span>
+            </div>
+            <div id="chartTwNdvi" class="chart-area-lg"></div>
+            <div id="twVhWrap" style="display:none;">
+              <div class="chart-title" style="margin-top:8px;">TWDTW Matcher — VH dB</div>
+              <div id="chartTwVh" class="chart-area-sm"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: LOGIC SYNTHESIZER (DECISION TREE) -->
+      <div id="tabSynth" class="subpanel">
+        <div class="card">
+          <div class="synth-bar">
+            <div class="inline-field">
+              <label>Max Depth:</label>
+              <input type="number" id="s2SynthDepth" value="4" min="1" max="10" style="width:60px;" />
+            </div>
+            <label class="check-inline compact">
+              <input type="checkbox" id="s2SynthIncludeVh" checked /> Include VH features
+            </label>
+            <button class="btn btn-sm btn-primary" id="btnSynthesize">1. Synthesize Rules</button>
+            <button class="btn btn-sm btn-secondary" id="btnDownloadPy" disabled>2. Export .py Script</button>
+            <button class="btn btn-sm btn-success" id="btnSynthAutoAssign" disabled>3. Auto-Assign Remaining</button>
+            <span class="hint-inline" id="s2SynthMeta">Assign a few clusters across 2+ crops in Tab 1–4 first.</span>
+          </div>
+
+          <!-- SPECTRAL PREVIEW ON TOP (click any curve to highlight & inspect prediction) -->
+          <div style="margin-top:12px;">
+            <div class="chart-head">
+              <span class="chart-title">Spectral Signatures by Predicted / Assigned Crop (NDVI)</span>
+              <div class="btn-row-tight">
+                <span class="hint-inline" id="synthSelInfo">Click any curve to highlight &amp; inspect prediction</span>
+                <select id="s2SynthOverrideTarget" class="crop-select" style="display:none;max-width:170px;"></select>
+                <button class="btn btn-xs btn-success" id="btnSynthOverride" style="display:none;">Override Cluster</button>
+              </div>
+            </div>
+            <div id="chartSynthNdvi" class="chart-area-md"></div>
+            <div id="synthVhWrap" style="display:none;margin-top:8px;">
+              <div class="chart-title">Spectral Signatures by Crop (VH dB)</div>
+              <div id="chartSynthVh" class="chart-area-sm"></div>
+            </div>
+          </div>
+
+          <div class="grid-2col-wide" style="margin-top:14px;">
+            <div>
+              <div class="chart-title">Generated Python Identification Rules</div>
+              <pre class="code-box" id="s2SynthCode"># Click "Synthesize Rules" to generate interpretable crop decision logic…</pre>
+            </div>
+            <div>
+              <div class="chart-title">Top Feature Importances</div>
+              <div id="chartSynthImp" class="chart-area-md"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════ STEP 3: INTEGRATE CSV -> IMAGE ═══════════════════ -->
+    <section id="step3" class="step-section">
+      <div class="card" style="margin-bottom:10px;border-left:4px solid #f59e0b;background:rgba(245,158,11,.08);">
+        <strong>GitHub Pages Static Mode:</strong> Full district-scale GeoTIFF remapping (<code>BLOCK=512</code> windowed LUT + embedded colormap + QGIS <code>.qml</code>) runs via the local Python backend (<code>start_app.bat</code>). Use <strong>Step 2 → Export CSV / Excel</strong> to save your final mapping file for Step 3 locally.
+      </div>
+      <div class="grid-2col-wide">
+        <div class="card">
+          <div class="card-head">
+            <h3>3. Integrate Final Crop CSV/Excel → GeoTIFF</h3>
+            <span class="badge">Windowed LUT · QGIS Ready</span>
+          </div>
+
+          <div class="form-row">
+            <label>A. Unsupervised Classified Raster (`.tif` from Step 1, GEE, or ERDAS)</label>
+            <input type="file" id="s3RasterFile" accept=".tif,.tiff" />
+            <div class="hint" id="s3RasterInfo">Or use output from Step 1 / Demo Sample.</div>
+          </div>
+
+          <div class="form-row">
+            <label>B. Final Crop Mapping File (`.csv` / `.xlsx` from Step 2)</label>
+            <input type="file" id="s3MapFile" accept=".csv,.xlsx,.xls" />
+            <div class="hint" id="s3MapInfo">Or click "Send to Step 3 →" from Step 2.</div>
+          </div>
+
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label>Output File Prefix</label>
+              <input type="text" id="s3OutPrefix" value="Final_Crop_Map" />
+            </div>
+            <div class="form-row">
+              <label>Fallback Code (Unmapped IDs)</label>
+              <input type="number" id="s3Fallback" value="255" min="0" max="255" />
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-secondary" id="btnValidateStep3">🔍 Validate Coverage</button>
+            <button class="btn btn-success" id="btnRunStep3">🚀 Generate Categorized Crop Map</button>
+          </div>
+
+          <div id="s3ValidationBox" class="validation-box" style="display:none;"></div>
+
+          <div class="progress-wrap" style="margin-top:14px;">
+            <div class="progress-bar"><div class="progress-fill" id="s3ProgressBar" style="width:0%"></div></div>
+            <div class="progress-meta">
+              <span id="s3ProgressStage">Ready</span>
+              <span id="s3ProgressPct">0%</span>
+              <span id="s3ProgressEta">ETA —</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Categorized Crop Map Preview &amp; Downloads</h3>
+            <span class="badge" id="s3StatusBadge">Waiting</span>
+          </div>
+
+          <div id="s3PreviewWrap" class="preview-wrap">
+            <div class="preview-empty">Final raster preview, color legend, and verified area summary will appear here.</div>
+          </div>
+
+          <div id="s3DownloadsBox" class="outputs-box" style="display:none;"></div>
+          <div id="s3AreaTableWrap" style="margin-top:12px;"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Schema Mapper Modal -->
+  <div class="modal-backdrop" id="schemaModal" style="display:none;">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Verify Column Mapping</h3>
+        <button class="btn btn-xs btn-ghost" id="closeSchemaModal">✕</button>
+      </div>
+      <div class="form-grid-2">
+        <div class="form-row">
+          <label>Cluster / Class ID Column</label>
+          <select id="mapIdCol"></select>
+        </div>
+        <div class="form-row">
+          <label>Area Column (optional)</label>
+          <select id="mapAreaCol"></select>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>NDVI / Optical Signature Columns</label>
+        <div id="mapNdviCols" class="checkbox-grid"></div>
+      </div>
+      <div class="form-row">
+        <label>VH / SAR Signature Columns (optional)</label>
+        <div id="mapVhCols" class="checkbox-grid"></div>
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="btn btn-sm btn-primary" id="btnApplySchema">Apply Mapping</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Weights Modal -->
+  <div class="modal-backdrop" id="weightsModal" style="display:none;">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Phenological Fortnight Weights</h3>
+        <button class="btn btn-xs btn-ghost" id="closeWeightsModal">✕</button>
+      </div>
+      <div class="btn-row-tight" style="margin-bottom:10px;">
+        <button class="btn btn-xs btn-ghost" data-wpreset="equal">Equal (1.0x)</button>
+        <button class="btn btn-xs btn-ghost" data-wpreset="early">Focus Early</button>
+        <button class="btn btn-xs btn-ghost" data-wpreset="late">Focus Late</button>
+      </div>
+      <div id="weightsList" class="weights-scroll"></div>
+      <div class="btn-row" style="justify-content:flex-end;margin-top:10px;">
+        <button class="btn btn-sm btn-success" id="btnApplyWeights">Apply Weights</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Signature Inspector Popup (works across ALL Step 2 tabs) -->
+  <aside id="sigInspector" class="sig-inspector" style="display:none;">
+    <div class="sig-insp-head" id="sigInspDrag">
+      <div>
+        <div class="sig-insp-title">
+          <span id="sigInspId">Cluster —</span>
+          <span class="badge" id="sigInspArea">0 ha</span>
+          <span class="badge" id="sigInspPct">0%</span>
+        </div>
+        <div class="sig-insp-sub" id="sigInspClassRow"></div>
+      </div>
+      <button class="btn btn-xs btn-ghost" id="closeSigInspector" title="Close (Esc)">✕</button>
+    </div>
+
+    <div class="sig-insp-metrics" id="sigInspMetrics"></div>
+
+    <div class="sig-insp-chart-wrap">
+      <div class="sig-insp-chart-lbl">Signature Profile (vs Reference / Crop Mean)</div>
+      <div id="chartSigInsp" class="sig-insp-chart"></div>
+    </div>
+
+    <div class="sig-insp-table-wrap">
+      <table class="data-table sig-insp-table" id="sigInspTable"></table>
+    </div>
+
+    <div class="sig-insp-actions">
+      <div class="input-group" style="margin-bottom:6px;">
+        <select id="sigInspAssignSel" class="crop-select"></select>
+        <button class="btn btn-xs btn-success" id="btnSigInspAssign">Assign</button>
+      </div>
+      <div class="btn-row-tight">
+        <button class="btn btn-xs btn-secondary" id="btnSigInspSetSimRef">Set Sim Ref</button>
+        <button class="btn btn-xs btn-secondary" id="btnSigInspSetTwRef">Set TWDTW Ref</button>
+        <button class="btn btn-xs btn-purple" id="btnSigInspQueue">+ Sim Queue</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Toast Stack -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

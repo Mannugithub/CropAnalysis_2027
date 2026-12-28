@@ -1,0 +1,85 @@
+/**
+ * Static browser-mode API adapter for GitHub Pages.
+ * Exposes the exact same functions as api.js so step2_analysis.js runs
+ * unchanged with ZERO backend server!
+ */
+import {
+  BATCH_PALETTE,
+  DEFAULT_CROP_CLASSES,
+  RULE_PRESETS,
+  applyRuleFilter,
+  computeSimilarityMatch,
+  computeSimilarityMultiMatch,
+  computeTwdtwMatch,
+  computeTwdtwMultiMatch,
+  exportMappingFile,
+  generateDemoDataset,
+  generateKaggleNotebookDownload,
+  parseUploadedFile,
+  reloadLastTable,
+  synthesizeDecisionTree,
+} from "./engine.js";
+
+export async function apiJson(url, options = {}) {
+  const body = options.body || {};
+  if (url === "/api/health") {
+    return { status: "ok", app: "Crop Spectral Studio (GitHub Pages)", gpu: { has_cupy: false, has_cuda_xgb: false, device_name: "Browser JS", mode: "static" }, has_samples: true };
+  }
+  if (url.startsWith("/api/presets")) {
+    return { default_crop_classes: DEFAULT_CROP_CLASSES, batch_palette: BATCH_PALETTE, rule_presets: RULE_PRESETS };
+  }
+  if (url === "/api/files") {
+    return { samples: { tables: [{ name: "demo_150_rabi_clusters.xlsx", path: "__DEMO_150__" }], rasters: [] } };
+  }
+  if (url === "/api/step2/load-path") {
+    if (body.file_path === "__DEMO_150__") return generateDemoDataset(150);
+    return reloadLastTable({
+      id_col: body.id_col,
+      area_col: body.area_col,
+      ndvi_cols: body.ndvi_cols,
+      vh_cols: body.vh_cols,
+    });
+  }
+  if (url === "/api/step2/filter") return applyRuleFilter(body);
+  if (url === "/api/step2/similarity") return computeSimilarityMatch(body);
+  if (url === "/api/step2/similarity-multi") return computeSimilarityMultiMatch(body);
+  if (url === "/api/step2/twdtw") return computeTwdtwMatch(body);
+  if (url === "/api/step2/twdtw-multi") return computeTwdtwMultiMatch(body);
+  if (url === "/api/step2/synthesize") return synthesizeDecisionTree(body);
+  if (url === "/api/step2/save-for-step3") {
+    const dl = exportMappingFile({ ...body, format: "csv" });
+    return { csv_path: dl.name, xlsx_path: dl.name, summary: [] };
+  }
+  throw new Error("This action (STAC download / large district GeoTIFF raster remap) requires running the local Python backend (start_app.bat). Step 2 works 100% in-browser on GitHub Pages!");
+}
+
+export async function apiUpload(url, file) {
+  if (url === "/api/step2/upload") {
+    return parseUploadedFile(file);
+  }
+  throw new Error("Raster / vector uploads for Step 1 & Step 3 require the local Python backend (see README).");
+}
+
+export async function apiDownloadPost(url, body) {
+  if (url === "/api/step2/export") return exportMappingFile(body);
+  if (url === "/api/step1/export-kaggle-notebook") return generateKaggleNotebookDownload(body);
+  throw new Error("Requires local Python backend.");
+}
+
+export function toast(message, kind = "info", ms = 3600) {
+  const stack = document.getElementById("toastStack");
+  if (!stack) return;
+  const el = document.createElement("div");
+  el.className = `toast ${kind}`;
+  el.textContent = message;
+  stack.appendChild(el);
+  setTimeout(() => el.remove(), ms);
+}
+
+export async function pollJob() {
+  throw new Error("Background raster jobs require the local Python backend.");
+}
+
+export function dlUrl(path) {
+  return `#${encodeURIComponent(path)}`;
+}
