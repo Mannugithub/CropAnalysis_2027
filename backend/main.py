@@ -200,7 +200,9 @@ class Step1RunRequest(BaseModel):
     agri_mask_path: Optional[str] = None
     n_clusters: int = 150
     num_sample_pixels: int = 50000
-    min_connected_pixels: int = 10
+    min_connected_pixels: int = 25
+    smooth_spatial: bool = True
+    sort_by_ndvi: bool = True
     save_ndvi_stack: bool = True
 
 
@@ -242,6 +244,8 @@ def run_step1(req: Step1RunRequest):
             n_clusters=req.n_clusters,
             num_sample_pixels=req.num_sample_pixels,
             min_connected_pixels=req.min_connected_pixels,
+            smooth_spatial=req.smooth_spatial,
+            sort_by_ndvi=req.sort_by_ndvi,
             save_ndvi_stack=req.save_ndvi_stack,
             tracker=tracker,
         )

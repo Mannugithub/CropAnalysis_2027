@@ -127,7 +127,9 @@ export function initStep1({ onLoadToStep2, onSendRasterToStep3 }) {
         agri_mask_mode: maskMode.value,
         agri_mask_path: state.step1.maskPath,
         num_sample_pixels: Number(document.getElementById("s1Samples").value || 50000),
-        min_connected_pixels: Number(document.getElementById("s1Sieve").value || 10),
+        min_connected_pixels: Number(document.getElementById("s1Sieve").value || 25),
+        smooth_spatial: document.getElementById("s1SmoothSpatial").checked,
+        sort_by_ndvi: document.getElementById("s1SortByNdvi").checked,
         save_ndvi_stack: document.getElementById("s1SaveStack").checked,
       };
       const { job_id } = await apiJson("/api/step1/run", { method: "POST", body: payload });

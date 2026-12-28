@@ -135,7 +135,7 @@
             </div>
             <div class="form-row">
               <label>Noise Sieve (min px)</label>
-              <input type="number" id="s1Sieve" value="10" min="1" max="100" />
+              <input type="number" id="s1Sieve" value="25" min="1" max="200" />
             </div>
           </div>
 
@@ -158,6 +158,14 @@
           <label class="check-inline">
             <input type="checkbox" id="s1IncludeVH" />
             Include Sentinel-1 RTC VH (dB) composite alongside NDVI (Planetary Computer)
+          </label>
+          <label class="check-inline">
+            <input type="checkbox" id="s1SmoothSpatial" checked />
+            3×3 edge-preserving median smoothing before clustering (cleaner farm parcels)
+          </label>
+          <label class="check-inline">
+            <input type="checkbox" id="s1SortByNdvi" checked />
+            Sort cluster IDs by mean NDVI (0 = lowest → K-1 = highest)
           </label>
           <label class="check-inline">
             <input type="checkbox" id="s1SaveStack" checked />

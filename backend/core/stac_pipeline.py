@@ -234,6 +234,61 @@ def _compute_phenology_group(ndvi_stack: np.ndarray, labels: List[str], valid_ma
     return grp
 
 
+def _smooth_stack_edge_preserving(stack: np.ndarray, valid_mask: np.ndarray, size: int = 3) -> np.ndarray:
+    """
+    NaN-safe 3x3 median filter per band before K-Means clustering.
+    Smooths intra-field salt-and-pepper noise while keeping sharp farm bunds/roads intact.
+    """
+    from scipy.ndimage import median_filter
+
+    out = stack.copy()
+    for bi in range(out.shape[0]):
+        band = out[bi]
+        fin = np.isfinite(band) & valid_mask
+        if not fin.any():
+            continue
+        fill_val = float(np.nanmedian(band[fin]))
+        filled = np.where(fin, band, fill_val).astype(np.float32)
+        smoothed = median_filter(filled, size=size, mode="nearest")
+        out[bi] = np.where(fin, smoothed, np.nan)
+    return out
+
+
+def _sort_clusters_by_ndvi(
+    cluster_img: np.ndarray,
+    ndvi_stack: np.ndarray,
+    k: int,
+    nodata: int = NODATA_CLUSTER,
+) -> np.ndarray:
+    """
+    Renumber cluster IDs 0..k-1 strictly from lowest -> highest mean NDVI.
+    Makes raw Cluster GeoTIFFs visually coherent (similar crops share similar shades)
+    and groups similar clusters together in Step 2 batches!
+    """
+    valid = cluster_img != nodata
+    if not valid.any():
+        return cluster_img
+    flat_c = cluster_img[valid].astype(np.int64)
+    mean_ndvi_px = np.nanmean(ndvi_stack[:, valid], axis=0)
+    ok = np.isfinite(mean_ndvi_px)
+    sums = np.bincount(flat_c[ok], weights=mean_ndvi_px[ok].astype(np.float64), minlength=k)
+    cnts = np.bincount(flat_c[ok], minlength=k)
+    cluster_means = np.where(cnts > 0, sums / np.maximum(cnts, 1), np.inf)
+
+    # Sort ascending; empty clusters go to the end
+    order = np.argsort(cluster_means, kind="stable")
+    lut = np.full(k, nodata, dtype=np.uint16)
+    new_id = 0
+    for old_id in order:
+        if cnts[old_id] > 0:
+            lut[int(old_id)] = new_id
+            new_id += 1
+
+    out = cluster_img.copy()
+    out[valid] = lut[flat_c]
+    return out
+
+
 def run_stac_unsupervised_pipeline(
     aoi_wgs,
     out_dir: str,
@@ -250,7 +305,9 @@ def run_stac_unsupervised_pipeline(
     agri_mask_path: Optional[str] = None,
     n_clusters: int = 150,
     num_sample_pixels: int = 50000,
-    min_connected_pixels: int = 10,
+    min_connected_pixels: int = 25,
+    smooth_spatial: bool = True,
+    sort_by_ndvi: bool = True,
     save_ndvi_stack: bool = True,
     tracker: Optional[ProgressTracker] = None,
 ) -> Dict[str, Any]:
@@ -363,6 +420,16 @@ def run_stac_unsupervised_pipeline(
 
         n_feat = feature_stack.shape[0]
 
+        # Keep raw un-smoothed stack for scientifically pure CSV/XLSX spectral signatures;
+        # use edge-preserving 3x3 median smoothed stack ONLY for cleaner farm-based clustering.
+        cluster_input_stack = (
+            _smooth_stack_edge_preserving(feature_stack, valid_mask, size=3)
+            if smooth_spatial
+            else feature_stack
+        )
+        if smooth_spatial and tracker:
+            tracker.log("Applied 3x3 edge-preserving median filter prior to K-Means")
+
         # Clustering
         if tracker:
             tracker.start("cluster", f"Fitting {n_clusters} clusters on up to {num_sample_pixels:,} pixels")
@@ -372,7 +439,7 @@ def run_stac_unsupervised_pipeline(
         n_samp = min(num_sample_pixels, n_valid)
         sel = rng.choice(n_valid, size=n_samp, replace=False) if n_valid > n_samp else np.arange(n_valid)
 
-        sample_raw = feature_stack[:, ys[sel], xs[sel]].T.astype(np.float32)
+        sample_raw = cluster_input_stack[:, ys[sel], xs[sel]].T.astype(np.float32)
         col_medians = np.nanmedian(sample_raw, axis=0)
         col_medians = np.where(np.isfinite(col_medians), col_medians, 0.0).astype(np.float32)
         # Impute NaNs with band median before KMeans
@@ -401,7 +468,7 @@ def run_stac_unsupervised_pipeline(
             r1 = min(r0 + BLOCK, H)
             m = valid_mask[r0:r1]
             if m.any():
-                pix = feature_stack[:, r0:r1, :][:, m].T.astype(np.float32)
+                pix = cluster_input_stack[:, r0:r1, :][:, m].T.astype(np.float32)
                 nans = ~np.isfinite(pix)
                 if nans.any():
                     pix[nans] = np.take(col_medians, np.where(nans)[1])
@@ -414,6 +481,10 @@ def run_stac_unsupervised_pipeline(
 
         # Connected-pixel cleanup matching GEE connectedPixelCount > min_connected_pixels
         cluster_clean = _sieve_connected_pixels(cluster_img, min_connected_pixels, nodata=NODATA_CLUSTER)
+        if sort_by_ndvi:
+            cluster_clean = _sort_clusters_by_ndvi(cluster_clean, ndvi_stack, k=k, nodata=NODATA_CLUSTER)
+            if tracker:
+                tracker.log("Sorted cluster IDs 0..K-1 from lowest to highest mean NDVI")
         if tracker:
             tracker.update(0.95, f"cleaned islands < {min_connected_pixels} px", force=True)
 
