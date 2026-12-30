@@ -21,10 +21,13 @@ export function initStep3() {
     const file = rasterInput.files?.[0];
     if (!file) return;
     try {
-      document.getElementById("s3RasterInfo").textContent = "Scanning raster blocks…";
-      const info = await apiUpload("/api/step3/upload-raster", file);
+      const rInfoEl = document.getElementById("s3RasterInfo");
+      rInfoEl.textContent = "Reading raster…";
+      const info = await apiUpload("/api/step3/upload-raster", file, {}, (msg) => {
+        rInfoEl.textContent = msg;
+      });
       state.step3.tifPath = info.path;
-      document.getElementById("s3RasterInfo").textContent =
+      rInfoEl.textContent =
         `${info.filename} | ${info.width}×${info.height} px | ${info.crs} | ${info.unique_cluster_count} clusters (${info.total_valid_area_ha.toLocaleString()} ha)`;
       toast("Cluster raster loaded & scanned!", "ok");
     } catch (err) {

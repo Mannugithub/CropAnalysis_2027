@@ -75,12 +75,12 @@ export async function apiJson(url, options = {}) {
   throw new Error("This action (STAC satellite download / live disk .img polling) requires running the local Python backend (start_app.bat). Step 2, Step 3 (≤250 MB GeoTIFF), and DES Explorer run 100% in-browser on GitHub Pages!");
 }
 
-export async function apiUpload(url, file) {
+export async function apiUpload(url, file, extraFields = {}, onStatus) {
   if (url === "/api/step2/upload") {
     return parseUploadedFile(file);
   }
   if (url === "/api/step3/upload-raster") {
-    return inspectRasterBrowser(file);
+    return inspectRasterBrowser(file, onStatus);
   }
   if (url === "/api/step3/upload-mapping") {
     return loadMappingBrowser(file);
