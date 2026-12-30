@@ -400,6 +400,120 @@ table.data-table th { color: var(--muted); font-weight: 600; background: var(--b
 .sig-insp-actions { border-top: 1px solid var(--card-border); padding-top: 8px; }
 .sig-insp-actions .btn-row-tight { justify-content: space-between; }
 
+/* Mobile Bottom Navigation (shown only on phones <= 640px) */
+.mobile-bottom-nav {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 90;
+  background: rgba(11, 18, 34, 0.96);
+  backdrop-filter: blur(12px);
+  border-top: 1px solid var(--card-border);
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  justify-content: space-around;
+  gap: 4px;
+}
+.mbn-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 6px 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.mbn-btn span { font-size: 16px; line-height: 1; }
+.mbn-btn.active { color: #60a5fa; background: rgba(59, 130, 246, 0.16); }
+
+/* Responsive Tablet & Mobile Polish */
+@media (max-width: 1000px) {
+  .side-panel {
+    position: static;
+    top: auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: visible;
+  }
+  .ranked-list { max-height: 220px; }
+  .cluster-list { max-height: 240px; }
+}
+
+@media (max-width: 640px) {
+  body { font-size: 13px; }
+  .topbar {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .brand-sub { display: none; }
+  .step-nav { display: none; }
+  .mobile-bottom-nav { display: flex; }
+
+  .main-wrap {
+    padding: 8px 8px calc(76px + env(safe-area-inset-bottom, 0px));
+  }
+  .card { padding: 10px; border-radius: 9px; }
+
+  .toolbar { padding: 8px; gap: 6px; }
+  .toolbar-left, .toolbar-right { width: 100%; justify-content: flex-start; }
+  .file-chip { max-width: 100%; flex: 1 1 100%; }
+
+  /* Smooth horizontal scroll for 5 analysis tabs */
+  .subtabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 6px;
+  }
+  .subtabs::-webkit-scrollbar { display: none; }
+  .subtab { white-space: nowrap; flex-shrink: 0; padding: 8px 11px; font-size: 12px; }
+  .subtab-stats { display: none; }
+
+  /* Thumb-friendly forms & buttons */
+  .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
+  .btn { min-height: 36px; }
+  .btn-xs { min-height: 30px; padding: 4px 9px; }
+  input[type="text"], input[type="number"], select { min-height: 36px; font-size: 14px; }
+  input[type="range"] { height: 28px; }
+
+  /* Better chart heights on mobile screens */
+  .chart-area-lg { height: 300px; }
+  .chart-area-md { height: 260px; }
+  .chart-area-sm { height: 190px; }
+
+  /* Signature Inspector becomes a full-width mobile bottom sheet */
+  .sig-inspector {
+    top: auto !important;
+    left: 6px !important;
+    right: 6px !important;
+    bottom: calc(64px + env(safe-area-inset-bottom, 0px)) !important;
+    width: auto !important;
+    max-height: 68vh;
+    border-radius: 14px;
+    padding: 11px;
+  }
+  .sig-insp-head { cursor: default; }
+  .sig-insp-metrics { grid-template-columns: repeat(3, 1fr); }
+  .sig-insp-table-wrap { max-height: 120px; }
+  .sig-insp-chart { height: 105px; }
+
+  /* Toast sits above bottom nav */
+  .toast-stack {
+    bottom: calc(70px + env(safe-area-inset-bottom, 0px));
+    left: 10px;
+    right: 10px;
+  }
+  .toast { max-width: 100%; }
+}
+
 /* Toasts */
 .toast-stack {
   position: fixed; bottom: 16px; right: 16px; display: flex; flex-direction: column; gap: 6px; z-index: 200;

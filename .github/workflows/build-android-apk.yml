@@ -1,0 +1,108 @@
+name: Build Android APK (Capacitor Cloud Build)
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "docs/**"
+      - ".github/workflows/build-android-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Setup Java 17 (Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Setup Android SDK (API 34)
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android 34 Platform & Build Tools
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Initialize Capacitor Android project in temp folder
+        shell: bash
+        run: |
+          mkdir -p android_build
+          cd android_build
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          cp -r ../docs ./www
+          rm -f ./www/.nojekyll
+          npx cap init "Crop Spectral Studio" "com.mannugithub.cropspectralstudio" --web-dir www
+          cat > capacitor.config.json << 'EOF'
+          {
+            "appId": "com.mannugithub.cropspectralstudio",
+            "appName": "Crop Spectral Studio",
+            "webDir": "www",
+            "server": {
+              "androidScheme": "https"
+            },
+            "android": {
+              "backgroundColor": "#0f172a"
+            }
+          }
+          EOF
+          npx cap add android
+          npx cap copy android
+
+      - name: Apply custom app icons & dark splash theme
+        shell: bash
+        run: |
+          SRC_ICON="docs/icons/icon-512.png"
+          rm -rf android_build/android/app/src/main/res/mipmap-anydpi-v26
+          for dir in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+            mkdir -p "android_build/android/app/src/main/res/${dir}"
+            cp "$SRC_ICON" "android_build/android/app/src/main/res/${dir}/ic_launcher.png"
+            cp "$SRC_ICON" "android_build/android/app/src/main/res/${dir}/ic_launcher_round.png"
+          done
+
+      - name: Build Debug APK
+        shell: bash
+        run: |
+          cd android_build/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../../CropSpectralStudio-Android.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CropSpectralStudio-Android-APK
+          path: CropSpectralStudio-Android.apk
+          retention-days: 90
+
+      - name: Publish APK to GitHub Release (latest-apk)
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: latest-apk
+          name: "Crop Spectral Studio — Android APK (Latest)"
+          body: |
+            Installable Android APK built automatically from `docs/` via Capacitor (no PC installs required!).
+
+            **How to install on Android:**
+            1. Download `CropSpectralStudio-Android.apk` on your phone.
+            2. Tap the downloaded APK and allow "Install unknown apps" for Chrome/Files.
+            3. Open **Crop Spectral Studio** — tap **Load Demo (150c)** or upload any CSV/Excel file!
+          files: CropSpectralStudio-Android.apk
+          prerelease: false
+          make_latest: true

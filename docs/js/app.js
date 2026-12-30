@@ -8,13 +8,50 @@ function switchStep(stepId) {
   document.querySelectorAll("#stepNav .step-btn").forEach((b) => {
     b.classList.toggle("active", b.dataset.step === stepId);
   });
+  document.querySelectorAll("#mobileStepNav .mbn-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.step === stepId);
+  });
   document.querySelectorAll(".step-section").forEach((s) => {
     s.classList.toggle("active", s.id === stepId);
   });
   if (stepId === "step2") setTimeout(resizeStep2Charts, 40);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function initPwaAndMobile() {
+  // Sync mobile bottom nav
+  document.querySelectorAll("#mobileStepNav .mbn-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchStep(btn.dataset.step));
+  });
+
+  // Register offline Service Worker (GitHub Pages / HTTPS)
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
+
+  // Android Chrome "Install App" prompt button
+  let deferredPrompt = null;
+  const installBtn = document.getElementById("btnInstallApp");
+  window.addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    if (installBtn) installBtn.style.display = "inline-flex";
+  });
+  installBtn?.addEventListener("click", async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const res = await deferredPrompt.userChoice;
+    if (res?.outcome === "accepted") toast("App installed to your home screen!", "ok");
+    deferredPrompt = null;
+    installBtn.style.display = "none";
+  });
+  window.addEventListener("appinstalled", () => {
+    if (installBtn) installBtn.style.display = "none";
+  });
 }
 
 async function boot() {
+  initPwaAndMobile();
   document.querySelectorAll("#stepNav .step-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchStep(btn.dataset.step));
   });

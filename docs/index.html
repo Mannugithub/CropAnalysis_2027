@@ -2,8 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1222" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CropStudio" />
   <title>Crop Spectral Studio — Unsupervised 150/200 Classifier</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
   <link rel="stylesheet" href="./css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -32,6 +40,7 @@
     </nav>
 
     <div class="status-pills">
+      <button class="btn btn-sm btn-primary" id="btnInstallApp" style="display:none;" title="Install Crop Spectral Studio as an Android app">📲 Install App</button>
       <span class="pill" id="gpuPill" title="Compute device auto-detected">Checking GPU…</span>
       <button class="btn btn-sm btn-ghost" id="btnLoadSample" title="Load built-in 150-cluster Rabi sample">Load Demo (150c)</button>
     </div>
@@ -706,6 +715,13 @@
       </div>
     </div>
   </aside>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" id="mobileStepNav">
+    <button class="mbn-btn active" data-step="step2"><span>📈</span>Analyze</button>
+    <button class="mbn-btn" data-step="step1"><span>🛰</span>STAC / NB</button>
+    <button class="mbn-btn" data-step="step3"><span>🗺</span>Integrate</button>
+  </nav>
 
   <!-- Toast Stack -->
   <div id="toastStack" class="toast-stack"></div>
