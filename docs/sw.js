@@ -1,4 +1,4 @@
-const CACHE_NAME = "crop-spectral-studio-v2";
+const CACHE_NAME = "crop-spectral-studio-v3";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -8,6 +8,7 @@ const APP_SHELL = [
   "./js/app.js",
   "./js/des_engine.js",
   "./js/engine.js",
+  "./js/raster_engine.js",
   "./js/state.js",
   "./js/step1_stac.js",
   "./js/step2_analysis.js",

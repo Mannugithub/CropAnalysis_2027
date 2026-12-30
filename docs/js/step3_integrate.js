@@ -28,7 +28,8 @@ export function initStep3() {
         `${info.filename} | ${info.width}×${info.height} px | ${info.crs} | ${info.unique_cluster_count} clusters (${info.total_valid_area_ha.toLocaleString()} ha)`;
       toast("Cluster raster loaded & scanned!", "ok");
     } catch (err) {
-      toast(err.message, "err");
+      document.getElementById("s3RasterInfo").textContent = `Error: ${err.message}`;
+      toast(err.message, "err", 6000);
     }
   });
 
@@ -41,7 +42,8 @@ export function initStep3() {
       document.getElementById("s3MapInfo").textContent = `Uploaded: ${res.filename}`;
       toast("Mapping CSV/Excel loaded!", "ok");
     } catch (err) {
-      toast(err.message, "err");
+      document.getElementById("s3MapInfo").textContent = `Error: ${err.message}`;
+      toast(err.message, "err", 6000);
     }
   });
 
@@ -66,7 +68,7 @@ export function initStep3() {
         </div>`;
       toast(`Coverage validated: ${cov.matched_percent}% matched`, "ok");
     } catch (err) {
-      toast(err.message, "err");
+      toast(err.message, "err", 6000);
     }
   });
 
@@ -77,7 +79,7 @@ export function initStep3() {
     btnRun.disabled = true;
     document.getElementById("s3StatusBadge").textContent = "Running";
     try {
-      const { job_id } = await apiJson("/api/step3/integrate", {
+      const runResp = await apiJson("/api/step3/integrate", {
         method: "POST",
         body: {
           tif_path: state.step3.tifPath,
@@ -86,27 +88,40 @@ export function initStep3() {
           fallback_code: Number(document.getElementById("s3Fallback").value || 255),
         },
       });
-      const res = await pollJob(job_id, (job) => {
-        const p = job.progress || {};
-        document.getElementById("s3ProgressBar").style.width = `${p.percent || 0}%`;
-        document.getElementById("s3ProgressStage").textContent = `${p.stage}${p.note ? " · " + p.note : ""}`;
-        document.getElementById("s3ProgressPct").textContent = `${(p.percent || 0).toFixed(1)}%`;
-        document.getElementById("s3ProgressEta").textContent = `ETA ${p.eta_fmt || "—"}`;
-      }, 450);
+      const res = runResp.__direct_result
+        ? runResp.__direct_result
+        : await pollJob(runResp.job_id, (job) => {
+            const p = job.progress || {};
+            document.getElementById("s3ProgressBar").style.width = `${p.percent || 0}%`;
+            document.getElementById("s3ProgressStage").textContent = `${p.stage}${p.note ? " · " + p.note : ""}`;
+            document.getElementById("s3ProgressPct").textContent = `${(p.percent || 0).toFixed(1)}%`;
+            document.getElementById("s3ProgressEta").textContent = `ETA ${p.eta_fmt || "—"}`;
+          }, 450);
+
+      if (res.is_blob) {
+        document.getElementById("s3ProgressBar").style.width = "100%";
+        document.getElementById("s3ProgressStage").textContent = "completed in browser";
+        document.getElementById("s3ProgressPct").textContent = "100%";
+        document.getElementById("s3ProgressEta").textContent = "Done";
+      }
 
       state.step3.lastResult = res;
       document.getElementById("s3StatusBadge").textContent = "Complete";
-      document.getElementById("s3PreviewWrap").innerHTML =
-        `<img src="${dlUrl(res.preview_png)}&t=${Date.now()}" alt="Final crop map preview" />`;
+      const prevSrc = res.preview_url ? res.preview_url : `${dlUrl(res.preview_png)}&t=${Date.now()}`;
+      document.getElementById("s3PreviewWrap").innerHTML = `<img src="${prevSrc}" alt="Final crop map preview" />`;
 
       const dlBox = document.getElementById("s3DownloadsBox");
       dlBox.style.display = "block";
+      const tifHref = res.is_blob ? res.output_tif : dlUrl(res.output_tif);
+      const qmlHref = res.is_blob ? res.output_qml : dlUrl(res.output_qml);
+      const csvHref = res.is_blob ? res.output_csv : dlUrl(res.output_csv);
+      const jsonHref = res.is_blob ? res.output_legend : dlUrl(res.output_legend);
       dlBox.innerHTML = `
         <strong>Downloads (Total: ${res.total_area_ha.toLocaleString()} ha · ${res.out_dtype})</strong><br/>
-        <a class="dl-link" href="${dlUrl(res.output_tif)}">⬇ Final Crop GeoTIFF</a>
-        <a class="dl-link" href="${dlUrl(res.output_qml)}">⬇ QGIS Style (.qml)</a>
-        <a class="dl-link" href="${dlUrl(res.output_csv)}">⬇ Area Summary CSV</a>
-        <a class="dl-link" href="${dlUrl(res.output_legend)}">⬇ Legend JSON</a>`;
+        <a class="dl-link" href="${tifHref}" download="${res.tif_name || "Final_Crop_Map.tif"}">⬇ Final Crop GeoTIFF</a>
+        <a class="dl-link" href="${qmlHref}" download="${res.qml_name || "Final_Crop_Map.qml"}">⬇ QGIS Style (.qml)</a>
+        <a class="dl-link" href="${csvHref}" download="${res.csv_name || "area_summary.csv"}">⬇ Area Summary CSV</a>
+        <a class="dl-link" href="${jsonHref}" download="${res.legend_name || "legend.json"}">⬇ Legend JSON</a>`;
 
       document.getElementById("s3AreaTableWrap").innerHTML = `
         <table class="data-table">

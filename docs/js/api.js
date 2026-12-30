@@ -18,7 +18,13 @@ import {
   parseUploadedFile,
   reloadLastTable,
   synthesizeDecisionTree,
-} from "./engine.js";
+import {
+  inspectRasterBrowser,
+  integrateBrowserRaster,
+  loadMappingBrowser,
+  setMappingFromStep2State,
+  validateBrowserIntegration,
+} from "./raster_engine.js";
 
 export async function apiJson(url, options = {}) {
   const body = options.body || {};
@@ -48,16 +54,38 @@ export async function apiJson(url, options = {}) {
   if (url === "/api/step2/synthesize") return synthesizeDecisionTree(body);
   if (url === "/api/step2/save-for-step3") {
     const dl = exportMappingFile({ ...body, format: "csv" });
+    setMappingFromStep2State({
+      clusters: body.clusters,
+      assignments: body.assignments,
+      cropClasses: body.crop_classes,
+      filename: dl.name,
+    });
     return { csv_path: dl.name, xlsx_path: dl.name, summary: [] };
   }
-  throw new Error("This action (STAC download / large district GeoTIFF raster remap) requires running the local Python backend (start_app.bat). Step 2 works 100% in-browser on GitHub Pages!");
+  if (url === "/api/step3/validate") {
+    return validateBrowserIntegration();
+  }
+  if (url === "/api/step3/integrate") {
+    const res = await integrateBrowserRaster({
+      outPrefix: body.out_prefix,
+      fallbackCode: body.fallback_code,
+    });
+    return { job_id: "__BROWSER_DONE__", __direct_result: res };
+  }
+  throw new Error("This action (STAC satellite download / live disk .img polling) requires running the local Python backend (start_app.bat). Step 2, Step 3 (≤250 MB GeoTIFF), and DES Explorer run 100% in-browser on GitHub Pages!");
 }
 
 export async function apiUpload(url, file) {
   if (url === "/api/step2/upload") {
     return parseUploadedFile(file);
   }
-  throw new Error("Raster / vector uploads for Step 1 & Step 3 require the local Python backend (see README).");
+  if (url === "/api/step3/upload-raster") {
+    return inspectRasterBrowser(file);
+  }
+  if (url === "/api/step3/upload-mapping") {
+    return loadMappingBrowser(file);
+  }
+  throw new Error("Vector/live disk uploads for Step 1 & live ERDAS polling require the local Python backend.");
 }
 
 export async function apiDownloadPost(url, body) {

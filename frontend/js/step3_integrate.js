@@ -28,7 +28,8 @@ export function initStep3() {
         `${info.filename} | ${info.width}×${info.height} px | ${info.crs} | ${info.unique_cluster_count} clusters (${info.total_valid_area_ha.toLocaleString()} ha)`;
       toast("Cluster raster loaded & scanned!", "ok");
     } catch (err) {
-      toast(err.message, "err");
+      document.getElementById("s3RasterInfo").textContent = `Error: ${err.message}`;
+      toast(err.message, "err", 6000);
     }
   });
 
@@ -41,7 +42,8 @@ export function initStep3() {
       document.getElementById("s3MapInfo").textContent = `Uploaded: ${res.filename}`;
       toast("Mapping CSV/Excel loaded!", "ok");
     } catch (err) {
-      toast(err.message, "err");
+      document.getElementById("s3MapInfo").textContent = `Error: ${err.message}`;
+      toast(err.message, "err", 6000);
     }
   });
 
@@ -66,7 +68,7 @@ export function initStep3() {
         </div>`;
       toast(`Coverage validated: ${cov.matched_percent}% matched`, "ok");
     } catch (err) {
-      toast(err.message, "err");
+      toast(err.message, "err", 6000);
     }
   });
 

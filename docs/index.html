@@ -15,6 +15,7 @@
   <link rel="stylesheet" href="./css/style.css" />
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.js"></script>
 </head>
 <body>
   <!-- Top Header -->
@@ -564,8 +565,8 @@
 
     <!-- ═══════════════════ STEP 3: INTEGRATE CSV -> IMAGE ═══════════════════ -->
     <section id="step3" class="step-section">
-      <div class="card" style="margin-bottom:10px;border-left:4px solid #f59e0b;background:rgba(245,158,11,.08);">
-        <strong>GitHub Pages Static Mode:</strong> Full district-scale GeoTIFF remapping (<code>BLOCK=512</code> windowed LUT + embedded colormap + QGIS <code>.qml</code>) runs via the local Python backend (<code>start_app.bat</code>). Use <strong>Step 2 → Export CSV / Excel</strong> to save your final mapping file for Step 3 locally.
+      <div class="card" style="margin-bottom:10px;border-left:4px solid #10b981;background:rgba(16,185,129,.08);">
+        <strong>Works Directly in Browser (GitHub Pages &amp; Android):</strong> Upload any classified GeoTIFF (up to ~250 MB) + final CSV/Excel mapping to validate coverage and download your georeferenced <strong>paletted Crop GeoTIFF</strong>, <strong>QGIS .qml</strong>, and <strong>Area CSV</strong> — zero server needed! <em>(For huge &gt;250 MB district mosaics, use local <code>start_app.bat</code>.)</em>
       </div>
       <div class="grid-2col-wide">
         <div class="card">
