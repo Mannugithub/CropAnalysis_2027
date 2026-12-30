@@ -37,6 +37,9 @@
       <button class="step-btn" data-step="step3">
         <span class="step-num">3</span> Integrate to Image <small>(GeoTIFF + QML)</small>
       </button>
+      <button class="step-btn" data-step="step4">
+        <span class="step-num">4</span> Live Area &amp; DES <small>(Compare)</small>
+      </button>
     </nav>
 
     <div class="status-pills">
@@ -626,7 +629,193 @@
         </div>
       </div>
     </section>
+
+    <!-- ═══════════════════ STEP 4: LIVE AREA & DES EXPLORER ═══════════════════ -->
+    <section id="step4" class="step-section">
+      <div class="toolbar card">
+        <div class="toolbar-left">
+          <label class="btn btn-primary btn-sm file-btn">
+            📊 Upload DES Excel (.xlsx)
+            <input type="file" id="s4DesFile" accept=".xlsx,.xls,.csv" hidden />
+          </label>
+          <button class="btn btn-sm btn-secondary" id="btnLoadDesDemo">Load DES + Live Demo</button>
+          <span class="file-chip" id="s4DesSourceLbl">No DES file loaded</span>
+        </div>
+        <div class="toolbar-right">
+          <label class="check-inline compact" title="Exclude State Total, aggregate crop groups & Total season rows">
+            <input type="checkbox" id="s4DesStrict" checked /> Strict Dedup (Recommended)
+          </label>
+          <button class="btn btn-sm btn-ghost" id="btnDesReset">Reset Filters</button>
+          <button class="btn btn-sm btn-success" id="btnDesExportCsv">Export DES CSV</button>
+        </div>
+      </div>
+
+      <div class="subtabs" id="s4Subtabs">
+        <button class="subtab active" data-s4tab="s4Compare">1. Live vs DES Compare</button>
+        <button class="subtab" data-s4tab="s4Des">2. DES District Explorer</button>
+        <button class="subtab" data-s4tab="s4Live">3. Live ERDAS/GeoTIFF Monitor</button>
+      </div>
+
+      <!-- SUBTAB 1: LIVE VS DES BENCHMARK -->
+      <div id="s4Compare" class="s4-panel active">
+        <div class="grid-2col-wide">
+          <div class="card">
+            <div class="card-head">
+              <h3>Raster Code → DES Crop Mapping</h3>
+              <span class="badge">Per-District Check</span>
+            </div>
+            <div class="form-grid-2" style="margin-bottom:8px;">
+              <div class="form-row">
+                <label>DES Benchmark Year</label>
+                <select id="s4CompareYear">
+                  <option value="2023-24">2023-24</option>
+                  <option value="2024-25" selected>2024-25</option>
+                  <option value="2025-26">2025-26 (Partial)</option>
+                </select>
+              </div>
+              <div class="form-row">
+                <label>Season Filter</label>
+                <select id="s4CompareSeason">
+                  <option value="Rabi" selected>Rabi</option>
+                  <option value="Kharif">Kharif</option>
+                  <option value="Summer">Summer</option>
+                  <option value="ALL">All Seasons</option>
+                </select>
+              </div>
+            </div>
+            <div id="s4CompareMapWrap" style="margin-bottom:10px;"></div>
+            <div id="s4CompareTableWrap" class="table-scroll"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Live Raster (Ha) vs Official DES (Ha)</h3>
+              <span class="badge">Grouped Bar</span>
+            </div>
+            <div id="chartLiveVsDes" class="chart-area-lg"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 2: DES DISTRICT EXPLORER -->
+      <div id="s4Des" class="s4-panel">
+        <div class="card" style="margin-bottom:10px;">
+          <div class="form-grid-3" style="margin-bottom:6px;">
+            <div class="form-row"><label>State</label><select id="s4DesState"><option value="ALL">All States</option></select></div>
+            <div class="form-row"><label>Districts (Multi-Select)</label><button class="btn btn-sm btn-secondary" id="s4DesDistBtn" type="button" style="width:100%;">All Districts (Select…)</button></div>
+            <div class="form-row"><label>Crop</label><select id="s4DesCrop"><option value="ALL">All Crops</option></select></div>
+          </div>
+          <div class="form-grid-3">
+            <div class="form-row"><label>Season</label><select id="s4DesSeason"><option value="ALL">All Seasons</option></select></div>
+            <div class="form-row"><label>Focus Year</label><select id="s4DesYear"><option value="2023-24">2023-24</option><option value="2024-25" selected>2024-25</option><option value="2025-26">2025-26</option></select></div>
+            <div class="form-row"><label>Chart View</label><select id="s4DesChartMode">
+              <option value="compare_districts">Compare Districts by Crop</option>
+              <option value="top_crops">Top Crops (Ha)</option>
+              <option value="top_districts">Top Districts / States (Ha)</option>
+              <option value="seasonal">Seasonal Breakdown (Ha)</option>
+              <option value="yoy">YoY Area Change (%)</option>
+            </select></div>
+          </div>
+          <div class="form-row" style="margin-bottom:0;">
+            <input type="text" id="s4DesSearch" placeholder="Quick search state, district, crop, or season…" />
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-lbl">2023-24 Area</div><div class="kpi-val" id="kpiDes23">0 Ha</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">2024-25 Area</div><div class="kpi-val" id="kpiDes24" style="color:#34d399">0 Ha</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">2025-26 (Partial)</div><div class="kpi-val" id="kpiDes25" style="color:#fbbf24">0 Ha</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">YoY (23-24 → 24-25)</div><div class="kpi-val" id="kpiDesYoy">N/A</div></div>
+          <div class="kpi-card"><div class="kpi-lbl">Records / Districts</div><div class="kpi-val" id="kpiDesCount" style="color:#f472b6">0 / 0</div></div>
+        </div>
+
+        <div class="grid-2col-wide">
+          <div class="card">
+            <div class="chart-title">DES Area Visualization</div>
+            <div id="chartDesMain" class="chart-area-lg"></div>
+          </div>
+          <div class="card">
+            <div class="chart-title">Filtered Records (Click header to sort · Ha)</div>
+            <div id="s4DesTableWrap" class="table-scroll"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SUBTAB 3: LIVE ERDAS / GEOTIFF MONITOR -->
+      <div id="s4Live" class="s4-panel">
+        <div class="card" style="margin-bottom:10px;border-left:4px solid #38bdf8;background:rgba(56,189,248,.08);">
+          <strong>Live ERDAS / GeoTIFF District Monitor:</strong> On local FastAPI (<code>start_app.bat</code>), attach any local <code>.img</code>/<code>.tif</code> path and click <strong>Start Live Monitor</strong> to watch per-district recoded <code>code</code> areas &amp; <code>Δ</code> deltas update automatically as you save edits!
+        </div>
+        <div class="grid-2col-wide">
+          <div class="card">
+            <div class="card-head"><h3>Inputs &amp; Recode Settings</h3><span class="badge">UTM Exact Area</span></div>
+            <div class="form-row">
+              <label>LULC Raster (Upload `.img`/`.tif` OR local path below)</label>
+              <input type="file" id="s4LiveRasterFile" accept=".img,.tif,.tiff" />
+              <div class="input-group" style="margin-top:4px;">
+                <input type="text" id="s4LiveRasterPath" placeholder="e.g. D:\Haryana\LULC_2026.img" />
+                <button class="btn btn-xs btn-secondary" id="btnLiveLoadRasterPath">Attach</button>
+              </div>
+              <div class="hint" id="s4LiveRasterInfo">No live raster attached yet.</div>
+            </div>
+            <div class="form-row">
+              <label>Combined Boundary Shapefile (`.shp` zip, `.gpkg`, `.geojson`)</label>
+              <input type="file" id="s4LiveShpFile" accept=".zip,.gpkg,.geojson,.json,.shp" />
+              <div class="hint" id="s4LiveShpInfo">No boundary shapefile uploaded yet.</div>
+            </div>
+            <div class="form-grid-3">
+              <div class="form-row"><label>State Field</label><select id="s4LiveStateField"></select></div>
+              <div class="form-row"><label>Prefilter State</label><select id="s4LiveStateVal"><option value="ALL">ALL</option></select></div>
+              <div class="form-row"><label>Recode Column (VAT)</label><select id="s4LiveCodeCol"><option value="<Raster Pixel Value>">&lt;Raster Pixel Value&gt;</option></select></div>
+            </div>
+            <div class="form-grid-3">
+              <div class="form-row"><label>District Field</label><select id="s4LiveDistField"></select></div>
+              <div class="form-row"><label>Area Unit</label><select id="s4LiveUnit"><option value="ha">Hectares (ha)</option><option value="km2">Sq. Km (km²)</option><option value="ac">Acres (ac)</option><option value="m2">Sq. Meters (m²)</option></select></div>
+              <div class="form-row"><label>Poll Every (s)</label><input type="number" id="s4LivePollSec" value="2" min="1" max="30" /></div>
+            </div>
+            <label class="check-inline compact"><input type="checkbox" id="s4LiveAllTouched" /> All Touched (ERDAS/AOI pixel rule)</label>
+            <div class="btn-row-tight" style="margin:6px 0;">
+              <button class="btn btn-xs btn-ghost" id="btnLiveSelAll">Select All</button>
+              <button class="btn btn-xs btn-ghost" id="btnLiveClrAll">Clear</button>
+            </div>
+            <div id="s4LiveDistChecks" class="checkbox-grid"></div>
+            <div class="btn-row">
+              <button class="btn btn-primary btn-sm" id="btnLiveTogglePoll">▶ Start Live Monitor</button>
+              <button class="btn btn-secondary btn-sm" id="btnLiveCalcNow">Recalculate Now</button>
+              <button class="btn btn-success btn-sm" id="btnLiveExportCsv">Export CSV</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Per-District Recoded Area Table</h3><span class="badge">Live Δ</span></div>
+            <div class="hint" id="s4LiveStatus" style="margin-bottom:8px;">Ready — attach raster &amp; shapefile, or click Load DES + Live Demo.</div>
+            <div id="s4LiveTableWrap" class="table-scroll"></div>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
+
+  <!-- DES Multi-District Selector Modal -->
+  <div class="modal-backdrop" id="desDistModal" style="display:none;">
+    <div class="modal" style="width:min(420px,100%);">
+      <div class="modal-head">
+        <h3>Select Multiple Districts</h3>
+        <button class="btn btn-xs btn-ghost" id="closeDesDistModal">✕</button>
+      </div>
+      <div class="form-row">
+        <input type="text" id="desDistSearch" placeholder="Search district…" />
+      </div>
+      <div class="btn-row-tight" style="margin-bottom:8px;">
+        <button class="btn btn-xs btn-ghost" id="btnDesDistSelectVis">Select Visible</button>
+        <button class="btn btn-xs btn-ghost" id="btnDesDistClear">Clear All</button>
+      </div>
+      <div id="desDistList" class="checkbox-grid" style="max-height:280px;grid-template-columns:1fr;"></div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="btn btn-sm btn-primary" id="btnDesDistApply">Apply Selection</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Schema Mapper Modal -->
   <div class="modal-backdrop" id="schemaModal" style="display:none;">
@@ -721,6 +910,7 @@
     <button class="mbn-btn active" data-step="step2"><span>📈</span>Analyze</button>
     <button class="mbn-btn" data-step="step1"><span>🛰</span>STAC / NB</button>
     <button class="mbn-btn" data-step="step3"><span>🗺</span>Integrate</button>
+    <button class="mbn-btn" data-step="step4"><span>📊</span>DES/Area</button>
   </nav>
 
   <!-- Toast Stack -->

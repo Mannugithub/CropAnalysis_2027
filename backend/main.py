@@ -32,6 +32,7 @@ from backend.core.analytics import (
 from backend.core.aoi import aoi_from_geojson, inspect_vector_file, load_district
 from backend.core.compute import JobManager, detect_gpu
 from backend.core.crop_mask import generate_alphaearth_crop_mask
+from backend.core.des_live import compute_live_district_areas, inspect_live_raster, load_and_clean_des_excel
 from backend.core.kaggle_export import generate_kaggle_notebook
 from backend.core.presets import BATCH_PALETTE, DEFAULT_CROP_CLASSES, RULE_PRESETS, build_fortnights
 from backend.core.raster_merge import inspect_cluster_raster, integrate_mapping_to_raster, validate_integration
@@ -691,6 +692,101 @@ def step3_integrate(req: Step3RunRequest):
         weights={"load": 0.10, "remap": 0.75, "export": 0.15},
     )
     return {"job_id": job_id}
+
+
+# ── STEP 4: Live District LULC Area Monitor & DES District Explorer ──────────
+
+@app.post("/api/step4/upload-des")
+async def step4_upload_des(file: UploadFile = File(...), strict_seasonal: bool = Form(True)):
+    path = _save_upload(file, "des")
+    try:
+        res = load_and_clean_des_excel(path, strict_seasonal_indiv=strict_seasonal)
+        res["file_path"] = path
+        return res
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+class Step4DesReloadRequest(BaseModel):
+    file_path: str
+    strict_seasonal: bool = True
+
+
+@app.post("/api/step4/reload-des")
+def step4_reload_des(req: Step4DesReloadRequest):
+    full = _resolve_existing_path(req.file_path)
+    try:
+        res = load_and_clean_des_excel(full, strict_seasonal_indiv=req.strict_seasonal)
+        res["file_path"] = full
+        return res
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/step4/upload-live-raster")
+async def step4_upload_live_raster(file: UploadFile = File(...)):
+    path = _save_upload(file, "live_rasters")
+    try:
+        return inspect_live_raster(path)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+class Step4InspectPathRequest(BaseModel):
+    path: str
+
+
+@app.post("/api/step4/inspect-live-raster-path")
+def step4_inspect_live_raster_path(req: Step4InspectPathRequest):
+    full = _resolve_existing_path(req.path)
+    try:
+        return inspect_live_raster(full)
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.post("/api/step4/inspect-live-shp-path")
+def step4_inspect_live_shp_path(req: Step4InspectPathRequest):
+    full = _resolve_existing_path(req.path)
+    try:
+        info = inspect_vector_file(full)
+        return {"upload_path": full, **info}
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+class Step4LiveComputeRequest(BaseModel):
+    raster_path: str
+    shp_path: str
+    state_field: Optional[str] = None
+    state_val: Optional[str] = None
+    dist_field: Optional[str] = None
+    selected_districts: Optional[List[str]] = None
+    code_col: Optional[str] = None
+    unit: str = "ha"
+    all_touched: bool = False
+    prev_snapshot: Optional[Dict[str, Dict[str, float]]] = None
+
+
+@app.post("/api/step4/compute-live")
+def step4_compute_live(req: Step4LiveComputeRequest):
+    r_full = _resolve_existing_path(req.raster_path)
+    s_full = _resolve_existing_path(req.shp_path)
+    try:
+        return compute_live_district_areas(
+            raster_path=r_full,
+            shp_path=s_full,
+            state_field=req.state_field,
+            state_val=req.state_val,
+            dist_field=req.dist_field,
+            selected_districts=req.selected_districts,
+            code_col=req.code_col,
+            unit=req.unit,
+            all_touched=req.all_touched,
+            prev_snapshot=req.prev_snapshot,
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 # ── Static Frontend Hosting ───────────────────────────────────────────────────

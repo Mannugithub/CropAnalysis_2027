@@ -400,6 +400,36 @@ table.data-table th { color: var(--muted); font-weight: 600; background: var(--b
 .sig-insp-actions { border-top: 1px solid var(--card-border); padding-top: 8px; }
 .sig-insp-actions .btn-row-tight { justify-content: space-between; }
 
+/* Step 4: Live Area & DES Dashboard */
+.s4-panel { display: none; }
+.s4-panel.active { display: block; }
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+@media (max-width: 1000px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+.kpi-card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 9px;
+  padding: 9px 12px;
+}
+.kpi-lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.35px; color: var(--muted); font-weight: 700; }
+.kpi-val { font-size: 16px; font-weight: 800; color: #38bdf8; margin-top: 3px; font-family: "JetBrains Mono", Consolas, monospace; }
+.compare-map-row {
+  display: grid;
+  grid-template-columns: 1fr 190px;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px dashed rgba(255,255,255,.07);
+}
+.sortable-th { cursor: pointer; user-select: none; }
+.sortable-th:hover { color: #fff; }
+.table-scroll { max-height: 410px; overflow: auto; border: 1px solid var(--card-border); border-radius: 8px; }
+
 /* Mobile Bottom Navigation (shown only on phones <= 640px) */
 .mobile-bottom-nav {
   display: none;

@@ -3,6 +3,7 @@ import { state } from "./state.js";
 import { initStep1 } from "./step1_stac.js";
 import { initStep2, loadStep2FromPath, resizeStep2Charts } from "./step2_analysis.js";
 import { initStep3, setStep3Mapping, setStep3Raster } from "./step3_integrate.js";
+import { initStep4, resizeStep4Charts } from "./step4_des_live.js";
 
 function switchStep(stepId) {
   document.querySelectorAll("#stepNav .step-btn").forEach((b) => {
@@ -15,6 +16,7 @@ function switchStep(stepId) {
     s.classList.toggle("active", s.id === stepId);
   });
   if (stepId === "step2") setTimeout(resizeStep2Charts, 40);
+  if (stepId === "step4") setTimeout(resizeStep4Charts, 40);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
@@ -102,6 +104,7 @@ async function boot() {
   });
 
   initStep3();
+  initStep4();
 
   // One-click Demo button (loads synthetic 150-cluster Rabi Excel + GeoTIFF!)
   document.getElementById("btnLoadSample").addEventListener("click", async () => {
